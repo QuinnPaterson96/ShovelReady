@@ -1,5 +1,6 @@
 // Run against the local frontend/API only. Municipal network boundaries fail
 // explicitly; geometry and planning calculations use the real local API.
+import { visitStep } from './journey_navigation.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -281,7 +282,7 @@ try {
   await (await download).saveAs(`${output}/example-enquiry.pdf`)
   await writeFile(`${output}/example-enquiry.txt`, await page.locator('#builder-enquiry-text').inputValue())
   await writeFile(`${output}/example-evidence.json`, JSON.stringify(await evidence(), null, 2))
-  await page.locator('a[href="#builder-property-details"]').first().click()
+  await visitStep(page, 'builder-property-details')
   const municipality = page.locator('#municipality-settings')
   await municipality.getByText('Change municipality', { exact: true }).click()
   await municipality.getByLabel('City or municipality in British Columbia').fill('Saanich')

@@ -36,7 +36,7 @@ import type { ManualSiteOutput } from '../manual_site/model'
 import { measurementWithUnit } from '../measurements'
 import type { CatalogueModel } from '../model_catalogue/model'
 import { defaultJourneyModel, historicalModel300, historicalModelNote, journeyCatalogue, modelSnapshot, modelContact, modelProjectSettings, modelMeasure } from '../model_catalogue/demo'
-import { PriceTiming, priceTimingParagraphs } from '../model_catalogue/PriceTiming'
+import { PriceTiming, priceSummary, priceTimingParagraphs } from '../model_catalogue/PriceTiming'
 import { CopyableRecord, publicSourceUrl, readableDate, TechnicalDetails } from '../ReadableProvenance'
 import { SitePreparation } from '../site_preparations/SitePreparation'
 import { emptySiteInput, type SiteInputDraft, type SitePreparationSelection } from '../site_preparations/types'
@@ -88,6 +88,30 @@ const modelValues = (model: CatalogueModel) => {
   const original = (name: string) => measurement(name)?.quantity?.original_text ?? 'unknown'
   const metres = (name: string) => measurement(name)?.quantity?.unit === 'm' ? measurementWithUnit(measurement(name)!.quantity!.value, 'length') : 'unknown'
   return { measurement, original, metres }
+}
+function ModelFootprint({ model }: { model: CatalogueModel }) {
+  const { measurement, original } = modelValues(model)
+  const dimension = (name: string) => {
+    const quantity = measurement(name)?.quantity
+    return quantity?.unit === 'm' ? Number(quantity.value) : 0
+  }
+  const width = dimension('nominal_exterior_width')
+  const depth = dimension('nominal_exterior_depth')
+  const price = model.prices?.find(item => item.scope !== 'provider' && item.amount)
+  return <div className="model-footprint" aria-live="polite">
+    {width > 0 && depth > 0 && <svg viewBox="0 0 160 112" aria-hidden="true">
+      <defs><pattern id="metre-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="var(--border)" /></pattern></defs>
+      <rect width="160" height="112" fill="url(#metre-grid)" />
+      <rect x={80 - width * 5} y={56 - depth * 5} width={width * 10} height={depth * 10} fill="var(--copper)" fillOpacity=".25" stroke="var(--copper)" strokeWidth="2" />
+    </svg>}
+    <div><h3>{model.name}</h3>
+      <p>{original('nominal_exterior_width')} × {original('nominal_exterior_depth')} exterior{width > 0 && depth > 0 && ' · 1 m grid'}</p>
+      <strong>{price ? priceSummary(price) : 'Ask the provider for pricing'}</strong>
+      {price?.configuration && <p>{price.configuration}</p>}
+      <p className="metadata">Unreviewed · check what the price includes</p>
+      <a href={model.model_id === historicalModel300.model_id ? 'https://www.auxbox.ca/model-overview' : model.provider_url} target="_blank" rel="noreferrer">View {model.provider} photos ↗</a>
+    </div>
+  </div>
 }
 const fact = (value: string | number | null) => value === null || value === '' ? 'unknown' : String(value)
 const field = (value: string) => value.trim() || 'unknown'
@@ -1095,7 +1119,7 @@ export default function BuilderDemo({ onProgressChange, presetRequest = 0, entry
       !['checked', 'probable'].includes(item.status) && !acknowledgedConflicts.includes(conflictKey(item)))
     requestAnimationFrame(() => focusSummaryTarget(document, next?.targetId ?? 'builder-enquiry-title', 'start'))
   }
-  const summaryPanel = summary && <>{!checksRevealed && <p className="builder-checks-preview">Your preliminary checks will appear after property details and intended purpose.</p>}<div id="builder-checks-disclosure" hidden={!checksRevealed}><HomeownerSummary updating={displayResult.updating} useQualification={displayResult.result?.useQualification} onApplyBuffer={applyBuffer} onMove={applyMove} actionsDisabled={buffersPending || checksPending} acknowledged={includedFindings.map(check => check.label)} onAcknowledge={acknowledgeFinding} summary={summary} onNavigate={navigateFlag} continuation={{ ...continuation, onContinue: () => advanceJourneyStep(nextJourneyStep) }} />{journeyStep === 'checks' && <>
+  const summaryPanel = summary && <>{!checksRevealed && <p className="builder-checks-preview">Your preliminary checks will appear after property details and intended purpose.</p>}<div id="builder-checks-disclosure" hidden={!checksRevealed}><HomeownerSummary onEnquire={journeyStep === 'checks' && !playback.state ? () => advanceJourneyStep('enquiry') : undefined} updating={displayResult.updating} useQualification={displayResult.result?.useQualification} onApplyBuffer={applyBuffer} onMove={applyMove} actionsDisabled={buffersPending || checksPending} acknowledged={includedFindings.map(check => check.label)} onAcknowledge={acknowledgeFinding} summary={summary} onNavigate={navigateFlag} continuation={{ ...continuation, onContinue: () => advanceJourneyStep(nextJourneyStep) }} />{journeyStep === 'checks' && <>
       <p>{continuation.hint}</p>
       <FloatingNext active><button className="builder-continue" type="button" disabled={buffersPending || checksPending} onClick={() => advanceJourneyStep(nextJourneyStep)}>Next: {continuation.label}<span aria-hidden="true"> →</span></button></FloatingNext>
     </>}</div></>
@@ -1151,10 +1175,6 @@ export default function BuilderDemo({ onProgressChange, presetRequest = 0, entry
       if (comparingDetached) focusSummaryTarget(document, 'replacement-plans-title', 'start')
       else focusAssessmentField('builder-model-choice')
       return
-    }
-    if (step === 'checks') {
-      const details = builder.current?.querySelector<HTMLDetailsElement>('.homeowner-summary__checks')
-      if (details) details.open = true
     }
     const targets: Record<Exclude<JourneyStep, 'property' | 'model'>, string> = {
       scan: 'property-scan-title', placement: zoningCase ? 'builder-placement-map-title' : 'builder-placement-title', streets: 'placement-action-front',
@@ -1384,12 +1404,13 @@ export default function BuilderDemo({ onProgressChange, presetRequest = 0, entry
         <label htmlFor="builder-model-choice">Choose a model</label>
         <select id="builder-model-choice" value={modelId} onChange={event => switchModel(event.target.value)}>{journeyCatalogue.models.map(item => <option key={item.model_id} value={item.model_id}>{item.provider} · {item.name}{item.model_id === historicalModel300.model_id ? ' (October 2026 example)' : ''}</option>)}</select>
       </div>
+      {choosingModel && <ModelFootprint model={model} />}
       {choosingModel && <div className="sr-actions">
         <button type="button" className="sr-primary" onClick={() => setPropertyStage('assessment')}>Try this model</button>
         <button type="button" onClick={backToPropertyOptions}>Back to property options</button>
       </div>}
       {modelId === historicalModel300.model_id && <p className="metadata">{historicalModelNote}</p>}
-      {modelId === 'aux-240' && <p className="metadata">Demo configuration · {model.configuration}</p>}
+      {!choosingModel && modelId === 'aux-240' && <p className="metadata">Demo configuration · {model.configuration}</p>}
       <p className={mode === 'example' ? 'notice' : 'metadata builder-entry-scope'}>Preliminary exploration · nothing is sent automatically.</p>
       {mode === 'example' && modelOverview}
       <details className="builder-model-overview"><summary>About {model.name} · photos, price and specifications</summary>

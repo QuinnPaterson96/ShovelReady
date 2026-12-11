@@ -1,5 +1,22 @@
 # Quality engineering agreement
 
+## Homeowner assessment walkthrough — December 11, 2026
+
+From a mapped property, choose a garden suite and compare the footprint grid,
+model price and provider link before starting placement. Use the five stage
+headings to revisit the map and review findings. The model-first entry keeps
+Model first. A mapped conflict should identify the issue and leave the enquiry
+available. A clear footprint alone cannot establish planning suitability.
+
+The connected placement demo passed locally in Chrome at desktop and 390 px
+with captured discovery responses and local checks. It covers model preview,
+collapsed findings, changing the intended use and carrying that change straight
+to an unsent enquiry. Desktop and mobile screenshots were inspected. These
+checks do not validate municipal sources, price currency over time or whether
+homeowners can interpret the results unaided. Test that last point with users
+by asking them to explain the finding and choose a next action.
+
+
 ## Property-first intended purpose
 
 The connected placement browser check follows **Explore a garden suite** through

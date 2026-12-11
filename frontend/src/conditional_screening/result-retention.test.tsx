@@ -49,7 +49,7 @@ test('recalculation retains concerns without acknowledging stale findings, and s
     await show('property-A:model-300', 'placement-2', null, true)
     assert.equal(eligible, false)
     assert.match(dom.window.document.body.textContent!, /Updating checks/)
-    assert.match(dom.window.document.body.textContent!, /1 Placement concerns/)
+    assert.match(dom.window.document.body.textContent!, /1 Placement concern/)
     const acknowledgement = [...dom.window.document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Acknowledge and include in enquiry')!
     assert.equal(acknowledgement.disabled, true)
     // Revisiting unchanged inputs must not enter updating or lose the result.

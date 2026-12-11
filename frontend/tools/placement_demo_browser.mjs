@@ -1,5 +1,6 @@
 // Captured discovery boundaries + real local geometry, suggestion and scenario APIs.
 // This verifies the connected demo, not municipal source accuracy or human usefulness.
+import { visitStep } from './journey_navigation.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
@@ -179,6 +180,11 @@ async function chooseLayout(address, requestStart, { areaFinding = false, modelI
   const modelChoice = page.locator('#builder-model-choice')
   await belowOptions(modelChoice)
   await modelChoice.selectOption(modelId)
+  const footprint = page.locator('.model-footprint')
+  assert.ok(await footprint.locator('svg').isVisible())
+  assert.match(await footprint.innerText(), /1 m grid/)
+  await footprint.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.screenshot({ path: `${output}/model-${modelId}-${page.viewportSize().width}.png` })
   const placementRequests = requests.slice(requestStart).filter(path =>
     path === '/api/placement-suggestions/v1/suggest' || path === '/api/scouting-geometry/assess')
   assert.deepEqual(placementRequests, [], 'Selecting a parcel and previewing a model must not start a placement')
@@ -308,7 +314,7 @@ try {
   }, 'Victoria prefill and current street assumptions did not settle')
   assert.equal(streetAfterPrefill.origin, 'user')
   assert.equal(streetAfterPrefill.edge_ids.length, 1, 'late map results must preserve the manual mark')
-  await page.locator('a[href="#builder-property-details"]').first().click()
+  await visitStep(page, 'builder-property-details')
   await page.getByRole('button', { name: /Next: Intended purpose/ }).click()
   const purpose = page.locator('#builder-purpose')
   const purposeChoice = page.locator('#builder-intended-use')
@@ -320,9 +326,13 @@ try {
   await page.screenshot({ path: `${output}/desktop-captured-purpose.png` })
   await nextChecks.click()
   await page.locator('#builder-quick-checks-title').waitFor()
+  await page.getByRole('button', { name: /Go straight to enquiry/ }).waitFor()
+  assert.equal(await page.locator('.homeowner-summary__checks').evaluate(el => el.open), false, 'A clear footprint starts with the summary')
+  await page.locator('#builder-quick-checks').evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await page.screenshot({ path: `${output}/findings-${page.viewportSize().width}.png` })
   await until(async () => (await current()).placement_scenario_request?.proposal.proposed_use === 'garden_suite',
     'Captured purpose did not reach the current placement scenario')
-  await page.locator('a[href="#builder-purpose"]').first().click()
+  await visitStep(page, 'builder-purpose')
   await settled()
   await page.locator('#placement-action-place').click()
   await until(async () => await page.locator('.setback-map-layer').count() > 0, 'Expected source-backed setback overlay')
@@ -343,7 +353,7 @@ try {
   assert.ok(await page.locator('.setback-map-layer').count() > 0, 'Setback lines survive a move outside the lot')
 
   // Edit on a narrow viewport and revisit the garden path after comparing detached plans.
-  await page.locator('a[href="#builder-purpose"]').first().click()
+  await visitStep(page, 'builder-purpose')
   await changePurpose.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${output}/mobile-captured-purpose.png` })
   await changePurpose.focus()
@@ -354,12 +364,14 @@ try {
   await nextChecks.click()
   await settled()
   assert.equal((await current()).planning_comparison_scope.garden_suite_comparisons_applied, false)
-  await page.locator('a[href="#builder-next"]').first().click()
+  await page.locator('#builder-quick-checks').evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await page.screenshot({ path: `${output}/findings-${page.viewportSize().width}.png` })
+  await page.getByRole('button', { name: /Go straight to enquiry/ }).click()
   await page.locator('#builder-relationship').fill('I am helping the owner')
   await page.locator('#builder-nextStep').fill('Please advise whether this is worth investigating further.')
   const editedEnquiry = page.locator('#builder-unsent-preview')
   await until(async () => (await editedEnquiry.textContent())?.includes('Home office'), 'The corrected purpose did not reach the enquiry')
-  await page.locator('a[href="#builder-property"]').first().click()
+  await visitStep(page, 'builder-property')
   await page.getByRole('button', { name: 'Replace the main home' }).click()
   await detachedTitle.waitFor()
   await page.getByRole('button', { name: 'Add a garden suite', exact: true }).click()
@@ -369,7 +381,7 @@ try {
   assert.equal((await current()).project_settings.proposal.proposed_use, 'other')
 
   // Changing municipality keeps the drawn placement but invalidates Victoria findings.
-  await page.locator('a[href="#builder-property-details"]').first().click()
+  await visitStep(page, 'builder-property-details')
   const coverage = page.locator('#municipality-settings')
   await coverage.getByText('Change municipality', { exact: true }).click()
   await coverage.getByLabel('City or municipality in British Columbia').fill('Saanich')
@@ -423,10 +435,10 @@ try {
   await until(async () => !(await current()).zoning_site_assumptions?.street_adjacency?.edge_ids.length, 'Clear did not persist')
   evidence.push({ phase: 'Saanich editable prefill', suggested: original, afterClear: (await current()).zoning_site_assumptions.street_adjacency })
 
-  await page.locator('a[href="#builder-purpose"]').first().click()
+  await visitStep(page, 'builder-purpose')
   assert.ok(await purpose.getByText('Garden suite', { exact: true }).isVisible())
   await nextChecks.click()
-  await page.locator('a[href="#builder-property-details"]').first().click()
+  await visitStep(page, 'builder-property-details')
   await page.getByText('Add or correct local property facts', { exact: true }).click()
   const localInput = name => page.locator(`#municipal-input-${name}`)
   await localInput('lot_width').fill('12')
@@ -470,7 +482,7 @@ try {
   await page.screenshot({ path: `${output}/saanich-facts-desktop.png` })
   evidence.push({phase: 'Saanich measured comparisons and enquiry concern', result: (await current()).municipal_evaluation, report: await report.textContent()})
 
-  await page.locator('a[href="#builder-next"]').first().click()
+  await visitStep(page, 'builder-next')
   await page.locator('#builder-relationship').fill('I am helping the owner')
   await page.locator('#builder-nextStep').fill('Please advise whether this is worth investigating further.')
   const enquiry = page.locator('#builder-unsent-preview')
@@ -483,7 +495,7 @@ try {
   assert.match(message, /District of Saanich.*unreviewed/)
   assert.doesNotMatch(message, /No local rule comparison was run|Candidate Victoria|GRD-1|saanich-gs-min-lot-area/)
   evidence.push({phase: 'Saanich unsent provider enquiry', message})
-  await page.locator('a[href="#builder-property-details"]').first().click()
+  await visitStep(page, 'builder-property-details')
 
   // An obsolete response must not restore city-specific facts or findings.
   holdMunicipal = true

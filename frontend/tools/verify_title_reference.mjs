@@ -1,5 +1,6 @@
 // Run against a stateless, built local app. Replay captured municipal inputs and
 // use the real local placement and screening endpoints and browser exports.
+import { visitStep } from './journey_navigation.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
@@ -133,7 +134,7 @@ async function openDetails(parent, text) {
 
 const scanLink = page.locator('nav a[href="#property-scan"]')
 async function openScan() {
-  await scanLink.click()
+  await visitStep(page, 'property-scan')
   await page.waitForFunction(() => document.activeElement?.id === 'property-scan-title')
   assert.equal(await scanLink.getAttribute('aria-current'), 'step')
 }
@@ -172,7 +173,7 @@ async function measurePlacement() {
 
 async function prepareEnquiry() {
   await measurePlacement()
-  await page.locator('a[href="#builder-next"]').first().click()
+  await visitStep(page, 'builder-next')
   await page.locator('#builder-relationship').fill('I am helping the owner')
   await page.locator('#builder-nextStep').fill('I would like to arrange an initial call.')
   await preview.waitFor()
@@ -225,7 +226,7 @@ try {
   await sewerField.fill(editedQuestion)
   assert.ok(!(await draft()).includes(proposedQuestion))
   assert.doesNotMatch(await preview.innerText(), /Title reference for follow-up/i)
-  await page.locator('nav a[href="#builder-placement"]').click()
+  await visitStep(page, 'builder-placement')
   const roof = page.locator('#placement-projections')
   const adjust = roof.getByText('Adjust assumption', { exact: true })
   assert.ok(!(await roof.getByRole('combobox').isVisible()))
@@ -245,7 +246,7 @@ try {
   assert.match(await roof.innerText(), /Crosses the mapped parcel boundary near mapped edge/i)
   assert.ok(!(await roof.getByRole('combobox').isVisible()))
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
-  await page.locator('nav a[href="#builder-next"]').click()
+  await visitStep(page, 'builder-next')
   assert.equal(await sewerField.inputValue(), editedQuestion)
   assert.doesNotMatch(await draft(), new RegExp(mappedPid))
   assert.ok(!(await evidence()).property_title_reference)
@@ -295,7 +296,7 @@ try {
   assert.equal(reviewerFile.toString(), editedText)
   await titleEditor.getByText('Unsent review draft downloaded.', { exact: true }).waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
-  await page.locator('a[href="#builder-next"]').first().click()
+  await visitStep(page, 'builder-next')
   await preview.getByText(question, { exact: false }).waitFor()
   assert.match(await preview.innerText(), /Title reference for follow-up/i)
   assert.match(await preview.innerText(), new RegExp(firstNumber))
@@ -310,7 +311,7 @@ try {
   await openScan()
   assert.match(await titleRow.innerText(), /Reference supplied · Legal effect needs review/)
   assert.match(await mappedRow.innerText(), /Yes · Needs review/, 'An owner-supplied reference does not change the mapped lead')
-  await page.locator('a[href="#builder-next"]').first().click()
+  await visitStep(page, 'builder-next')
 
   await page.getByText('Other download formats', { exact: true }).click()
   const pdf = await download(button('Save enquiry PDF'), 'prefab-enquiry.pdf')
@@ -347,7 +348,7 @@ try {
   assert.ok(!emailText(eml).includes(question))
   assert.doesNotMatch(eml.toString(), /Content-Disposition: attachment/i)
 
-  await page.locator('a[href="#builder-property"]').first().click()
+  await visitStep(page, 'builder-property')
   await haveTitle()
   await reviewHandoff()
   assert.equal(await reviewerDraft.inputValue(), editedText)
@@ -359,18 +360,18 @@ try {
   assert.match(await reviewerDraft.inputValue(), new RegExp(revisedNumber))
   assert.doesNotMatch(await reviewerDraft.inputValue(), new RegExp(firstNumber))
   assert.ok(!(await reviewerDraft.inputValue()).includes(reviewerOnly))
-  await page.locator('a[href="#builder-next"]').first().click()
+  await visitStep(page, 'builder-next')
   assert.match(await draft(), new RegExp(revisedNumber))
   assert.doesNotMatch(await draft(), new RegExp(firstNumber))
-  await page.locator('a[href="#builder-property"]').first().click()
+  await visitStep(page, 'builder-property')
   await haveTitle()
   await button('Remove title reference').click()
   await addReference().waitFor()
-  await page.locator('a[href="#builder-next"]').first().click()
+  await visitStep(page, 'builder-next')
   assert.doesNotMatch(await draft(), new RegExp(revisedNumber))
   assert.ok(!(await evidence()).property_title_reference)
 
-  await page.locator('a[href="#builder-property"]').first().click()
+  await visitStep(page, 'builder-property')
   await haveTitle()
   await addReference().click()
   await field('Reference type').selectOption({ label: 'Title number' })
@@ -390,7 +391,7 @@ try {
   assert.ok(!(await draft()).includes(editedQuestion) && !(await draft()).includes(proposedQuestion))
   assert.doesNotMatch(await draft(), new RegExp(revisedNumber))
   assert.ok(!(await evidence()).property_title_reference)
-  await page.locator('a[href="#builder-property"]').first().click()
+  await visitStep(page, 'builder-property')
   await button('Change address').filter({ visible: true }).first().click()
   await selectProperty('1144 May St', /1144 May St, Victoria/)
   await haveTitle()
@@ -415,7 +416,7 @@ try {
   await field('Question to share').fill(question)
   await button('Save title reference').click()
   await measurePlacement()
-  await page.locator('a[href="#builder-property"]').first().click()
+  await visitStep(page, 'builder-property')
   await haveTitle()
   await reviewHandoff()
   assert.match(await reviewerDraft.inputValue(), /Please confirm the parcel and PID/)
@@ -434,7 +435,7 @@ try {
   await field('Question to share').fill(question)
   await button('Save title reference').click()
   await measurePlacement()
-  await page.locator('a[href="#builder-property"]').first().click()
+  await visitStep(page, 'builder-property')
   await haveTitle()
   await reviewHandoff()
   assert.match(await reviewerDraft.inputValue(), /Please confirm the parcel and PID/)

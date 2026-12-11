@@ -52,6 +52,7 @@ test('observed geometry conflict wins over any apparently clear subset', () => {
   const summary = homeownerSummary({ ...base, geometry: conflict, scenario: { status: 'bounded_pass' } as ScenarioResult })
   assert.equal(summary.conclusion, 'This placement has a conflict')
   assert.equal(summary.checks[0].status, 'conflict')
+  assert.match(summary.checks[0].detail, /extends beyond the mapped property/)
   assert.equal(summary.checks.find(check => check.label === 'Height')?.status, 'unsupported')
 })
 
@@ -97,7 +98,8 @@ test('mixed summary counts named statuses and gives conflict action priority wit
   const html = renderToStaticMarkup(createElement(HomeownerSummary, { summary, onNavigate() {} }))
   const findings = summaryFindings(summary)
   for (const [statuses, label] of [[['checked', 'probable'], 'Checks looking plausible'], [['review', 'unknown', 'unsupported'], 'Questions to resolve'], [['conflict'], 'Placement concerns']] as const) {
-    assert.match(html, new RegExp(`${findings.filter(check => (statuses as readonly string[]).includes(check.status)).length} ${label}`))
+    const count = findings.filter(check => (statuses as readonly string[]).includes(check.status)).length
+    assert.match(html, new RegExp(`${count} ${count === 1 ? label.replace(/s( |$)/, '$1') : label}`))
   }
   assert.match(html, /Next: Review floor area/)
   const gap = summary.checks.find(check => check.label === 'Distance from the main building')!

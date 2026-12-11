@@ -49,3 +49,15 @@
 .homeowner-summary li.homeowner-summary__acknowledged-conflict { background: var(--assumption-soft); border: 2px solid var(--danger); color: var(--danger-ink); }
 
 .homeowner-summary__updating { padding: .75rem; background: var(--primary-soft); border-radius: var(--radius-sm); }
+
+.homeowner-summary .homeowner-verdict { font-size: 1.35rem; line-height: 1.25; }
+.homeowner-summary .homeowner-conflict { color: var(--danger-ink); font-weight: 600; }
+@media (max-width: 600px) {
+  .occupied-map-panel .homeowner-summary { margin-inline: 0; padding: .65rem; border-width: 0; border-top: 3px solid var(--copper); }
+  .homeowner-summary li { gap: .4rem; padding: .6rem; flex-wrap: wrap; }
+  .homeowner-summary li > div { flex: 1 1 100%; }
+  .homeowner-summary li li { border: 0; border-top: 1px solid var(--border); padding-inline: .2rem; }
+  .homeowner-summary button { max-width: 100%; white-space: normal; }
+}
+
+.homeowner-summary__counts button:disabled { color: var(--ink-muted); background: var(--surface-subtle); opacity: 1; }

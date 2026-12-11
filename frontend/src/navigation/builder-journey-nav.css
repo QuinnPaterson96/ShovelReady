@@ -44,3 +44,15 @@
   .sr-workspace-rail.builder-journey-rail small { max-width: none; }
   .builder-review-readiness { grid-column: 1 / -1; }
 }
+
+.builder-journey-rail .journey-group { padding: 0; margin: 0; border: 0; background: transparent; }
+.builder-journey-rail .journey-group summary { cursor: pointer; padding: .7rem .4rem; color: var(--primary); font-weight: 700; }
+.builder-journey-rail .journey-group a { padding-block: .4rem; margin-left: .4rem; }
+.builder-journey-rail .journey-group .builder-journey-state { padding-left: 0; }
+.builder-journey-rail .journey-group[open] { border-bottom: 1px solid var(--border); }
+@media (max-width: 900px) {
+  .sr-workspace-rail.builder-journey-rail nav { display: flex; flex-direction: column; align-items: stretch; }
+}
+
+.sr-workspace-rail.builder-journey-rail a[href="#builder-placement"] .is-complete { color: var(--ink-muted); }
+.sr-workspace-rail.builder-journey-rail a[href="#builder-placement"] .builder-journey-check { background: var(--ink-muted); color: var(--surface); }

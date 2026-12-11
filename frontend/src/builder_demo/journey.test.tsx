@@ -57,8 +57,9 @@ test('saved journey puts results below map, focuses facts, invalidates late meas
     assert.equal(document.querySelector('.occupied-map-concerns'), null, 'movement is not interrupted by an acknowledgement panel')
     assert.equal(document.querySelectorAll('.builder-placement-next .builder-continue').length, 1, 'placement has a single continuation')
     assert.ok(document.querySelector('.builder-placement-next')!.compareDocumentPosition(summary) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING)
-    assert.equal(document.querySelector<HTMLDetailsElement>('.homeowner-summary__checks')!.open, true)
+    assert.equal(document.querySelector<HTMLDetailsElement>('.homeowner-summary__checks')!.open, false, 'non-conflicting details start collapsed')
     await act(async () => document.querySelector<HTMLButtonElement>('.homeowner-summary__counts .homeowner-summary__review')!.click())
+    assert.equal(document.querySelector<HTMLDetailsElement>('.homeowner-summary__checks')!.open, true)
     assert.equal(document.activeElement, document.querySelector('.homeowner-summary__checks li.homeowner-summary__unknown'))
     const titleHelp = document.querySelector<HTMLButtonElement>('[aria-label="About Title restrictions"]')!
     await act(async () => titleHelp.focus())

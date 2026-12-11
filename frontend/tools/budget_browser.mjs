@@ -1,5 +1,6 @@
 // On-demand real-browser integration, no external providers or database.
 // Requires local Vite and FastAPI. Environment names match walkthrough_browser.mjs.
+import { visitStep } from './journey_navigation.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
@@ -125,7 +126,7 @@ try {
   await button('Confirm enquiry & continue →').focus(); await page.keyboard.press('Enter')
   assert.equal(await page.locator('#builder-provider-website').isVisible(), true)
   // A configuration change withholds selected owner entries from the old context.
-  await page.locator('nav[aria-label="Prefab model steps"] a[href="#builder-next"]').click()
+  await visitStep(page, 'builder-next')
   await openDetails('Optional project context and closing')
   await page.locator('#builder-configuration').fill('Custom configuration to discuss')
   assert.ok((await evidence()).project_budget.draft.items.filter(item => item.selected && item.evidence.origin === 'user_allowance').every(item => item.recheck_reason))
