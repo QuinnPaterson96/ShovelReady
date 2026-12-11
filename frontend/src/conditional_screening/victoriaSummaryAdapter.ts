@@ -206,7 +206,7 @@ export function homeownerSummary(input: {
   }
   return {
     conclusion: conflict ? 'This placement has a conflict' : readyToExplore ? 'Worth exploring with the provider' : geometry ? 'Review this placement' : 'Place the unit to explore the possibilities',
-    next: conflict ? 'Resolve the named placement concerns first, or ask for advice with those concerns included. Other placements may still be possible.' : readyToExplore ? 'The supported checks look plausible under the stated assumptions. Ask the provider about the requirements this tool does not cover.' : geometry ? 'The placement observations alone do not establish planning suitability. Resolve the priority questions below or include them when asking for advice.' : 'Place the model on a property to start the approximate checks.',
+    next: conflict ? 'Try another position or include the concern in your enquiry.' : readyToExplore ? 'The supported checks look plausible under the stated assumptions. Ask the provider about the requirements this tool does not cover.' : geometry ? 'Planning suitability is still open. Review the questions below or take them to your builder.' : 'Place the model on a property to start the approximate checks.',
     checks,
   }
 }

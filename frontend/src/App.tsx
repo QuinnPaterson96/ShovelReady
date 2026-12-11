@@ -189,7 +189,7 @@ export default function App() {
       {mode === 'real' ? <RealObservations /> : mode === 'public' ? <PublicCases /> : mode === 'draft' ? <DraftEvaluations /> : <InvestigationPreview />}
       </>}
       </div>
-      <details className="sr-technical"><summary>Technical build and API health · not assessment status</summary>
+      {page !== 'home' && page !== 'builder' && <details className="sr-technical"><summary>Technical build and API health · not assessment status</summary>
       <IdentityPanel />
       <section aria-labelledby="status-heading">
         <h2 id="status-heading">Foundation status</h2>
@@ -197,7 +197,7 @@ export default function App() {
         <p>Computed draft examples exercise the scalar evaluator. Real-site screening and design fit are not established.</p>
         <p>No accepted dataset is published. A health response only confirms that the API is running.</p>
       </section>
-      </details>
+      </details>}
     </main>
   )
 }

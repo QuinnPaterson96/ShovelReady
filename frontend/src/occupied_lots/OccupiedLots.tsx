@@ -55,7 +55,16 @@ export function PlacementConcerns({ site, result, additional, onContinueUnresolv
   </section>
 }
 
-export function OccupiedLotPreview({ selected, placement, onMove, nudgeMetres, conflictIds, boundaryInteraction, placementSummary, placementContinuation, placementControls, placementConcerns, preferredScenarioKey, modelLabel = 'Proposed unit', showBoundaryTools = true, showPlanProjections = false, projectionDimensionsEdited = false }: { showPlanProjections?: boolean; projectionDimensionsEdited?: boolean; preferredScenarioKey?: string; placementControls?: ReactNode; placementSummary?: ReactNode; placementContinuation?: ReactNode; placementConcerns?: ReactNode; modelLabel?: string; showBoundaryTools?: boolean; selected: Case; placement: Placement; onMove: (x: number, y: number) => void; nudgeMetres: number; conflictIds?: Set<string>; boundaryInteraction?: BoundaryMapInteraction }) {
+export function positionFeedback(pending: boolean, roof: boolean, outside: boolean) {
+  if (pending) return { pending, message: 'Checking this position…' }
+  if (roof || outside) return { pending, message: [
+    roof && 'Touches or overlaps a mapped roofline.',
+    outside && 'Check the mapped property edge.',
+    'Move the unit to try another position.',
+  ].filter(Boolean).join(' ') }
+}
+
+export function OccupiedLotPreview({ selected, placement, onMove, nudgeMetres, conflictIds, positionNote, boundaryInteraction, placementSummary, placementContinuation, placementControls, placementConcerns, preferredScenarioKey, modelLabel = 'Proposed unit', showBoundaryTools = true, showPlanProjections = false, projectionDimensionsEdited = false }: { showPlanProjections?: boolean; projectionDimensionsEdited?: boolean; preferredScenarioKey?: string; placementControls?: ReactNode; placementSummary?: ReactNode; placementContinuation?: ReactNode; placementConcerns?: ReactNode; modelLabel?: string; showBoundaryTools?: boolean; selected: Case; placement: Placement; onMove: (x: number, y: number) => void; nudgeMetres: number; conflictIds?: Set<string>; positionNote?: ReturnType<typeof positionFeedback>; boundaryInteraction?: BoundaryMapInteraction }) {
   const svg = useRef<SVGSVGElement>(null)
   const preview = useRef<HTMLDialogElement>(null)
   const drag = useRef(false)
@@ -110,7 +119,7 @@ export function OccupiedLotPreview({ selected, placement, onMove, nudgeMetres, c
   return <div className="occupied-map-panel" id={boundaryInteraction ? 'placement-map' : undefined}>
     {boundaryInteraction && <BoundaryActionTabs interaction={boundaryInteraction} />}
     <div className="boundary-action-panel" data-mode={boundaryInteraction?.mode} id="placement-action-panel" role={boundaryInteraction ? 'tabpanel' : undefined} aria-labelledby={boundaryInteraction ? `placement-action-${boundaryInteraction.mode}` : undefined}>
-    <div className="occupied-map-heading"><h3 id={boundaryInteraction ? 'builder-placement-map-title' : undefined}>{boundaryInteraction?.mode === 'waterfront' ? 'Mark waterfront edges' : boundaryInteraction?.mode === 'front' ? 'Mark street edges' : boundaryInteraction?.mode === 'rear' ? 'Adjust boundary facts' : 'Place the footprint'}</h3><p className="metadata">{boundaryInteraction && boundaryInteraction.mode !== 'place' ? boundaryInteraction.mode === 'waterfront' ? 'Mark the edges adjoining water. Your placement stays in position.' : boundaryInteraction.mode === 'rear' ? 'Choose a boundary mark, then click an edge on the map. Your placement stays in position.' : 'Click every edge adjoining a street.' : 'Click the map to place its centre. Drag the copper rectangle to adjust it.'}</p></div>
+    <div className="occupied-map-heading"><h3 id={boundaryInteraction ? 'builder-placement-map-title' : undefined}>{boundaryInteraction?.mode === 'waterfront' ? 'Mark waterfront edges' : boundaryInteraction?.mode === 'front' ? 'Mark street edges' : boundaryInteraction?.mode === 'rear' ? 'Review property boundaries' : 'Place the footprint'}</h3><p className="metadata">{boundaryInteraction && boundaryInteraction.mode !== 'place' ? boundaryInteraction.mode === 'waterfront' ? 'Mark the edges adjoining water. Your placement stays in position.' : boundaryInteraction.mode === 'rear' ? 'Choose a boundary mark, then click an edge on the map. Your placement stays in position.' : 'Click every edge adjoining a street.' : 'Click the map to place its centre. Drag the copper rectangle to adjust it.'}</p></div>
     <div className="occupied-map-toolbar">
       {boundaryInteraction && boundaryInteraction.mode !== 'place' && <BoundaryRoleHelp compact />}
       <button type="button" onClick={() => preview.current?.showModal()}>Open full-size placement preview</button>
@@ -130,6 +139,8 @@ export function OccupiedLotPreview({ selected, placement, onMove, nudgeMetres, c
       onPointerCancel={() => { drag.current = false; suppressClick.current = false }}>
       {mapLayers}
     </svg>
+    {positionNote && (!boundaryInteraction || boundaryInteraction.mode === 'place') &&
+      <p className={positionNote.pending ? 'metadata' : 'position-note'} role="status">{positionNote.message}</p>}
     <p className="occupied-map-legend"><span>Teal · captured parcel</span><span>Purple · rooflines, not walls</span>{!!conflictIds?.size && <span>Red dashed outline · current conflict</span>}<span>Copper · proposed unit</span>{projections.legend}<span>North ↑</span>{!!boundaryInteraction?.streetIds?.length && <span>{boundaryInteraction.streetSource ? 'Grey · suggested street edges and current marks' : 'Grey road bands · your marks, diagram only'}</span>}</p>
     {setbacks.legend}
     <dialog ref={preview} className="occupied-map-preview" aria-label="Full-size approximate placement preview">
@@ -403,7 +414,7 @@ export default function OccupiedLots({ catalogue = bundledCatalogue, initialDraf
       {compactPlacement && <div className="occupied-compact-summary"><strong>{model ? `${model.name} · ` : 'Manual footprint · '}{show(width)} wide × {show(depth)} long</strong><span>Nominal exterior rectangle · {dimensionOrigin('width').toLowerCase()} width, {dimensionOrigin('depth').toLowerCase()} length.</span><span>{source?.provider} · {source?.record_label} · captured {readableDate(source?.capture_date)} · {source?.review_status}. {publicSourceUrl(source?.reference) && <a href={publicSourceUrl(source?.reference)!} target="_blank" rel="noreferrer">Parcel source</a>}</span></div>}
       <div className="occupied-workspace">
         <div className="occupied-map-column">
-          <OccupiedLotPreview projectionDimensionsEdited={dimensionOrigins.width === 'user' || dimensionOrigins.depth === 'user'} showPlanProjections={compactPlacement && !!suppliedCase && projectionPilotModel(model)} preferredScenarioKey={suggestion.preferredScenarioKey} modelLabel={model?.name ?? 'Proposed unit'} placementConcerns={currentConcerns} placementControls={compactPlacement ? <div className="occupied-placement-controls" hidden={!!boundaryInteraction && boundaryInteraction.mode !== 'place'}>{footprintControls}</div> : undefined} placementContinuation={placementContinuation} placementSummary={placementSummary} showBoundaryTools selected={selected} placement={placement} nudgeMetres={nudgeMetres} conflictIds={compactPlacement ? conflictIds : undefined} onMove={(x, y) => changePlacement({ x: String(x), y: String(y) })} boundaryInteraction={boundaryInteraction} />
+          <OccupiedLotPreview projectionDimensionsEdited={dimensionOrigins.width === 'user' || dimensionOrigins.depth === 'user'} showPlanProjections={compactPlacement && !!suppliedCase && projectionPilotModel(model)} preferredScenarioKey={suggestion.preferredScenarioKey} modelLabel={model?.name ?? 'Proposed unit'} placementConcerns={currentConcerns} placementControls={compactPlacement ? <div className="occupied-placement-controls" hidden={!!boundaryInteraction && boundaryInteraction.mode !== 'place'}>{footprintControls}</div> : undefined} placementContinuation={placementContinuation} placementSummary={placementSummary} showBoundaryTools selected={selected} placement={placement} nudgeMetres={nudgeMetres} positionNote={compactPlacement ? positionFeedback(geometryPending, overlapsRoof, crossesParcel) : undefined} conflictIds={compactPlacement ? conflictIds : undefined} onMove={(x, y) => changePlacement({ x: String(x), y: String(y) })} boundaryInteraction={boundaryInteraction} />
           {!compactPlacement && startingPositionControls}
         </div>
         <div className="occupied-side">

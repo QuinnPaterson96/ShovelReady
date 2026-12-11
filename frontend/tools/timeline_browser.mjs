@@ -1,4 +1,5 @@
 // Real browser / stateless local API integration. External source calls are isolated.
+import { visitStep } from './journey_navigation.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -173,7 +174,7 @@ try {
       assert.deepEqual((await result()).draft.overrides, {}, 'returning to a model cannot revive stale assumptions')
       const city = page.getByRole('textbox', { name: 'City or municipality in British Columbia', exact: true, includeHidden: true }).last()
       // Navigate to shared project details; do not invent a second location control.
-      await page.locator('nav[aria-label="Prefab model steps"] a[href="#builder-property-details"]').click()
+      await visitStep(page, 'builder-property-details')
       const skipStreet = page.getByRole('button', { name: 'I’m not sure—continue', exact: true })
       if (await skipStreet.isVisible()) await skipStreet.click()
       await reveal(city); await city.fill('Saanich')
@@ -181,7 +182,7 @@ try {
       assert.equal((await result()).profile.jurisdictionId, 'ca-bc-saanich')
       assert.equal((await result()).profile.milestone, 'initial_response')
       assert.deepEqual((await result()).draft.overrides, {})
-      await page.locator('nav[aria-label="Prefab model steps"] a[href="#builder-next"]').click()
+      await visitStep(page, 'builder-next')
       await page.locator('#builder-use').selectOption('Home office')
       assert.equal((await result()).context.proposedUse, 'other')
       assert.equal((await result()).profile, null, 'explicit other use cannot apply the residential timing target')
@@ -189,7 +190,7 @@ try {
       await page.locator('#builder-use').selectOption('Garden suite')
       assert.equal((await result()).profile.jurisdictionId, 'ca-bc-saanich')
       assert.deepEqual((await result()).draft.overrides, {})
-      await page.locator('nav[aria-label="Prefab model steps"] a[href="#builder-property-details"]').click()
+      await visitStep(page, 'builder-property-details')
       await reveal(city); await city.fill('Uncovered Town')
       await city.locator('xpath=ancestor::form').getByRole('button', { name: 'Use municipality' }).click()
       assert.equal((await result()).profile, null)

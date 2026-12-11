@@ -60,3 +60,19 @@
   .sr-brand-mark { transform: none; }
   .builder-demo #sd-address { scroll-margin-block-end: 9rem; }
 }
+
+.builder-entry-model .model-footprint {
+  display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr; align-items: center;
+  gap: 1rem; padding-block: 1rem; margin-block: .75rem; border-block: 1px solid var(--border);
+}
+.model-footprint svg { width: 100%; background: var(--surface); }
+.model-footprint h3, .model-footprint p { margin: 0 0 .3rem; }
+.occupied-map-panel .position-note { padding: .65rem; background: var(--danger-soft); color: var(--danger-ink); font-weight: 650; }
+@media (max-width: 600px) {
+  .builder-entry-model .model-footprint { grid-template-columns: 1fr; gap: .5rem; }
+  .model-footprint svg { max-height: 8rem; }
+  #builder-placement, #builder-placement .occupied-map-panel, #builder-placement .builder-example,
+  #builder-placement .occupied-lots, #builder-placement .builder-map-summary {
+    padding-inline: .25rem; border-inline: 0; margin-inline: 0;
+  }
+}
