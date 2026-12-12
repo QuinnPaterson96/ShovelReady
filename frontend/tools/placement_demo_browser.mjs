@@ -48,12 +48,25 @@ await context.route('**/*', async route => {
   const body = request.postDataJSON()
   const json = value => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(value) })
   if (url.pathname === '/api/address-search') {
+    if (/^4(09|19) cecelia rd/i.test(body.query)) {
+      const number = body.query.slice(0, 3)
+      const streetAddress = `${number} Cecelia Rd`
+      const seed = may.candidates[0]
+      return json({ ...may, query: body.query, candidates: [{
+        ...seed, fullAddress: `${streetAddress}, Victoria, BC`, matchPrecision: number === '409' ? 'BLOCK' : 'CIVIC_NUMBER',
+        address: { ...seed.address, civicNumber: number, streetName: 'Cecelia', streetType: 'Rd', streetAddress },
+      }] })
+    }
     lakeSelected = body.query.includes('Prospect')
     return json({ ...(lakeSelected ? lake.address : body.query.includes('Gorge') ? outside : may), query: body.query })
   }
   if (url.pathname === '/api/municipal-sites/waterfront-edges') {
     if (body.parcel_ref.object_id === lake.waterfront.parcel_ref.object_id) return json(lake.waterfront)
     return route.fulfill({status: 503, body: 'Offline shoreline source'})
+  }
+  if (url.pathname === '/api/municipal-sites/search' && body.address === '409 Cecelia Rd') {
+    assert.equal(body.suggest_addresses, true)
+    return json({ ...municipal.search, candidates: [], status: 'no_match_in_live_query', other_addresses: ['419 CECELIA RD'] })
   }
   if (lakeSelected) {
     if (url.pathname === '/api/municipal-sites/search') return json(lake.search)
@@ -253,6 +266,13 @@ async function checkCardViews() {
 try {
   await page.goto(base)
   await page.getByRole('button', { name: 'Check my property', exact: true }).click()
+  await search('409 Cecelia Rd, Victoria')
+  await page.getByRole('button', { name: /409 Cecelia Rd, Victoria/ }).click()
+  await page.getByText(/BC estimated a location on this block/).waitFor()
+  await page.getByRole('button', { name: 'Search 419 CECELIA RD' }).click()
+  await page.getByRole('button', { name: /419 Cecelia Rd, Victoria/ }).waitFor()
+  assert.equal(await page.locator('#sd-address').inputValue(), '419 CECELIA RD, Victoria, BC')
+  assert.equal(requests.includes('/api/municipal-sites/observe'), false, 'A suggestion never selects another property')
   await checkCardViews()
   // Leave a selected Saanich parcel while its area check is in flight.
   holdOpportunity = true

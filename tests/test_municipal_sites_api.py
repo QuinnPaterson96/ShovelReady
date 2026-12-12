@@ -309,3 +309,33 @@ def test_multipart_and_hole_geometry_survives_http_to_measurement(monkeypatch):
     assert containment["reason"] == "expected_nonempty_Polygon"
     assert containment["relation"] is None
     assert next(c for c in checks if c["kind"] == "parcel_boundary_distance")["distance_m"] is None
+
+
+def test_unmatched_number_offers_separate_searches_never_a_substitute_parcel(monkeypatch):
+    # Synthetic replay of a block estimate with two neighbouring City numbers.
+    http = client(monkeypatch)
+    queries = []
+
+    def saved(url, timeout):
+        where = parse_qs(urlparse(url).query)["where"][0]
+        queries.append(where)
+        names = [] if len(queries) == 1 else ["413 CECELIA RD", "407 CECELIA RD", "409 OTHER RD"]
+        rows = [
+            {"attributes": {"FullAddress": name, "OBJECTID": i}}
+            for i, name in enumerate(names, 1)
+        ]
+        return SavedResponse(url, json.dumps({"features": rows}).encode())
+
+    monkeypatch.setattr(api, "urlopen", saved)
+    result = http.post(
+        "/api/municipal-sites/search",
+        json=request_search("409 Cecelia Rd", suggest_addresses=True),
+    ).json()
+    assert len(queries) == 2
+    assert queries[0] == "FullAddress='409 CECELIA RD'"
+    assert queries[1].startswith("FullAddress IN (")
+    assert "419 CECELIA RD" in queries[1]
+    assert result["status"] == "no_match_in_live_query"
+    assert result["candidates"] == []
+    assert result["other_addresses"] == ["407 CECELIA RD", "413 CECELIA RD"]
+    assert len(result["evidence"]) == 2

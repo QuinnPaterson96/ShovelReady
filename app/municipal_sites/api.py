@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import time
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -59,6 +60,7 @@ class SearchRequest(StrictModel):
     address: str | None = Field(default=None, max_length=120)
     pid: str | None = None
     point_hint: PointHint | None = None
+    suggest_addresses: bool = False
     municipality: Literal["victoria", "saanich"] = "victoria"
 
     @model_validator(mode="after")
@@ -124,6 +126,7 @@ class SearchResponse(StrictModel):
     schema_version: Literal["municipal-sites.v1"]
     status: Literal["candidates", "no_match_in_live_query"]
     candidates: list[Candidate]
+    other_addresses: list[str] = Field(default_factory=list, max_length=6)
     evidence: list[Evidence]
     note: str
 
@@ -268,7 +271,38 @@ def _parcel_query(where: str) -> tuple[list[dict], dict]:
     return _rows(value, ("OBJECTID", "PID", "GISLINK")), evidence
 
 
-@router.post("/search", response_model=SearchResponse)
+def _other_addresses(address: str, evidence: list[dict]) -> list[str]:
+    """Offer fresh searches only. Never join another civic number to the request."""
+    match = re.fullmatch(r"([1-9][0-9]{0,5}) ([A-Z][A-Z .'-]{1,75})", address)
+    if not match:
+        return []
+    number, street = int(match[1]), match[2]
+    names = [
+        f"{number + offset} {street}"
+        for distance in range(1, 11)
+        for offset in (-distance, distance)
+        if number + offset > 0
+    ]
+    try:
+        value, receipt = _fetch(
+            "address",
+            {
+                "where": "FullAddress IN (" + ",".join(map(_literal, names)) + ")",
+                "outFields": "OBJECTID,FullAddress",
+                "returnGeometry": "false",
+            },
+        )
+        rows = _rows(value, ("OBJECTID", "FullAddress"))
+    except HTTPException:
+        # A failed optional lookup must not obscure the completed exact search.
+        return []
+    evidence.append(receipt)
+    return [
+        name for name in names if any(row["attributes"]["FullAddress"] == name for row in rows)
+    ][:6]
+
+
+@router.post("/search", response_model=SearchResponse, response_model_exclude_unset=True)
 def search(request: SearchRequest) -> dict:
     if request.municipality == "saanich":
         field = "PID" if request.pid else "ADDRESS"
@@ -306,6 +340,7 @@ def search(request: SearchRequest) -> dict:
             "note": "Exact District parcel record match; property identity is unreviewed.",
         }
     evidence = []
+    alternatives = []
     joined = []
     if request.pid is not None:
         parcels, receipt = _parcel_query(f"PID={_literal(request.pid)}")
@@ -326,6 +361,8 @@ def search(request: SearchRequest) -> dict:
         )
         evidence.append(receipt)
         points = _rows(points_value, ("OBJECTID", "FullAddress", "GISLINK"))
+        if not points and request.suggest_addresses and request.point_hint is None:
+            alternatives = _other_addresses(address, evidence)
         if len(points) > 8:
             raise HTTPException(502, "too many address joins for bounded search")
         for point in points:
@@ -390,6 +427,7 @@ def search(request: SearchRequest) -> dict:
         "schema_version": VERSION,
         "status": "candidates" if candidates else "no_match_in_live_query",
         "candidates": candidates,
+        **({"other_addresses": alternatives} if alternatives else {}),
         "evidence": evidence,
         "note": (
             "Select a parcel explicitly; a source join or point lead "

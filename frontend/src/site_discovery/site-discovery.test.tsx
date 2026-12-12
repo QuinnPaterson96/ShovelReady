@@ -430,7 +430,7 @@ test('municipal contracts keep joined identity, projected geometry and partial r
     const victoria = { ...address, label: '1144 May St, Victoria, BC', raw: { candidate: { address: { streetAddress: '1144 May St' } } } }
     const found = await liveTransport.parcels(victoria, new AbortController().signal)
     await liveTransport.observe(found.candidates[0], new AbortController().signal)
-    assert.deepEqual(calls[0], ['/api/municipal-sites/search', { schema_version: 'municipal-sites.v1', address: '1144 May St' }])
+    assert.deepEqual(calls[0], ['/api/municipal-sites/search', { schema_version: 'municipal-sites.v1', address: '1144 May St', suggest_addresses: true }])
     assert.deepEqual(calls[1], ['/api/municipal-sites/observe', { schema_version: 'municipal-sites.v1', parcel_ref: ref, expected_pid: '001-328-107' }])
     assert.equal((await liveTransport.parcels({ ...victoria, locality: 'Langford' }, new AbortController().signal)).status, 'outside_coverage')
   } finally { globalThis.fetch = originalFetch }

@@ -23,7 +23,7 @@ export function AddressCandidates({ addresses, selectedId, onChoose }: { address
     <CandidateChoices candidates={addresses} selectedId={selectedId} leadingIndex={leading} kind="address" render={(candidate, label) => <>
       <p className="sd-candidate-label">{label === 'Leading address suggestion' && harmlessCompletion(candidate) ? `Matched to ${candidate.label.split(',')[0]}` : label}</p>
       <button type="button" aria-pressed={selectedId === candidate.id} onClick={() => onChoose(candidate.id)}>{candidate.label}{candidate.locality && !candidate.label.includes(candidate.locality) ? ` · ${candidate.locality}` : ''}</button>
-      <p>Address match: {candidate.precision.replace(/_/g, ' ').toLowerCase()}{!harmlessCompletion(candidate) && candidate.issues.length ? ` · Review: ${candidate.issues.join('; ')}` : ''}. We’ll check the property outline next.</p>
+      <p>Address match: {candidate.precision === 'BLOCK' ? 'approximate block only' : candidate.precision.replace(/_/g, ' ').toLowerCase()}{!harmlessCompletion(candidate) && candidate.issues.length ? ` · Review: ${candidate.issues.join('; ')}` : ''}. We’ll check the property outline next.</p>
       <SourceLine source={candidate.source} />
       {candidate.issues.length > 0 && <details><summary>Provider address details</summary><p>{candidate.issues.join('; ')}.</p></details>}
       <TechnicalDetails title="Complete address record"><pre>{JSON.stringify(candidate.raw, null, 2)}</pre></TechnicalDetails>
@@ -66,7 +66,7 @@ export function SiteDiscovery({ renderSelection, onConfirm, onMunicipalityChange
   }
   return <section className="site-discovery" aria-labelledby="site-discovery-title">
     <div className="sd-address-heading"><h4 id="site-discovery-title">Enter your address</h4><StepInfo label="Address search and property outlines"><p>Choose an address result. A sole usable municipal parcel opens placement automatically; several parcels require your choice.</p><p>Address suggestions and municipal outlines are unreviewed source leads. Neither a geocoder score nor a nearby point proves parcel identity. Rooflines are mapped roof outlines, not legal building walls. Check the property identity and source dates independently.</p></StepInfo></div>
-    {address && !addressOpen && <div className="sd-selected"><p><strong>Selected address:</strong> {address.label}{address.locality ? ` · ${address.locality}` : ''}. The property outline still needs checking.</p><button type="button" onClick={() => setAddressOpen(true)}>Change address</button></div>}
+    {address && !addressOpen && <div className="sd-selected"><p><strong>Selected address:</strong> {address.label}{address.locality && !address.label.includes(address.locality) ? ` · ${address.locality}` : ''}</p><button type="button" onClick={() => setAddressOpen(true)}>Change address</button></div>}
     {displayedMunicipality && <MunicipalityCoverage value={displayedMunicipality} onManual={onManual} />}
     {addressOpen && <form onSubmit={event => { event.preventDefault(); setParcelOpen(true); setObservationOpen(true); void flow.search() }}>
       <label htmlFor="sd-address">Street address in British Columbia</label>
@@ -75,6 +75,19 @@ export function SiteDiscovery({ renderSelection, onConfirm, onMunicipalityChange
     </form>}
     {busy && <p role="status">{state.stage === 'addresses' ? 'Searching addresses…' : state.stage === 'parcels' ? 'Searching municipal parcels…' : 'Fetching parcel and rooflines…'}</p>}
     {message && <p className="sd-notice" role="status">{message}</p>}
+    {!addressOpen && !!state.otherAddresses?.length && <section aria-label="Other street numbers">
+      <h5>Other numbers listed by the City</h5>
+      <p>These are different addresses. Search again only if you recognise your property.</p>
+      <div className="sr-actions">{state.otherAddresses.map(street => <button key={street} type="button" onClick={() => {
+        const next = `${street}, Victoria, BC`
+        setAddressOpen(true)
+        setParcelOpen(true)
+        setObservationOpen(true)
+        flow.edit(next)
+        onQueryChange?.(next)
+        void flow.search()
+      }}>Search {street}</button>)}</div>
+    </section>}
     {addressOpen && addresses.length > 0 && <AddressCandidates addresses={addresses} selectedId={address?.id ?? null} onChoose={id => { setAddressOpen(false); setParcelOpen(true); setObservationOpen(true); void flow.chooseAddress(id) }} />}
     {address && parcelCoverage(municipality) && !busy && parcels.length === 0 && <p><button type="button" onClick={() => void flow.chooseAddress(address.id)}>Retry parcel search</button></p>}
     {!autoProceed && parcel && !parcelOpen && <div className="sd-selected"><p><strong>Parcel lead:</strong> {parcel.label}. {parcel.match} Property confirmation is still required.</p><button type="button" onClick={() => setParcelOpen(true)}>Change parcel</button></div>}
