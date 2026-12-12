@@ -1,5 +1,23 @@
 # Quality engineering agreement
 
+## Unmatched Victoria street numbers — December 11, 2026
+
+A BC block estimate can score 99 without an exact Victoria address point.
+The live search for 409 Cecelia Rd returned no exact point. 419 Cecelia Rd
+returned one parcel and an available observation. This does not establish
+historical coverage or which property the visitor intended.
+
+After an empty exact lookup, the Victoria address search can request up to six
+other City-listed numbers within ten civic numbers on that street. Each button
+starts a new BC search. These suggestions never become parcel candidates.
+A failed optional query leaves the original no-match result and manual entry
+available. PID, point-hint, unit and Saanich lookups keep their existing paths.
+
+The municipal HTTP test checks that unrelated rows are discarded. The connected
+Chrome placement test uses synthetic address alternatives and verifies that
+the replacement search leaves observation pending explicit address selection.
+
+
 ## Homeowner assessment walkthrough — December 11, 2026
 
 From a mapped property, choose a garden suite and compare the footprint grid,

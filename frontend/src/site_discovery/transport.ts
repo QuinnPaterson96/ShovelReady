@@ -129,6 +129,11 @@ export function parseParcels(value: unknown): SearchResult<Parcel> {
     return parsed
   })
   if ((value.status === 'candidates') !== (candidates.length > 0)) throw Error('Inconsistent municipal search response')
+  if (value.other_addresses !== undefined) {
+    if (candidates.length || !Array.isArray(value.other_addresses) || value.other_addresses.length > 6 ||
+      !value.other_addresses.every(item => string(item) && item.length <= 120)) throw Error('Invalid address alternatives')
+    return { status: 'no_match', candidates, otherAddresses: value.other_addresses }
+  }
   return { status: candidates.length ? 'ok' : 'no_match', candidates }
 }
 
@@ -176,7 +181,11 @@ export const liveTransport: Transport = {
     const street = object(address.raw) && object(address.raw.candidate) && object(address.raw.candidate.address) ? address.raw.candidate.address.streetAddress : null
     const query = string(street) ? street : address.label.split(',')[0]
     if (query.length < 3 || query.length > 120) return { status: 'no_match', candidates: [], message: 'Address is too long for the City parcel search. Correct it or continue manually.' }
-    const result = parseParcels(await post('/api/municipal-sites/search', { schema_version: 'municipal-sites.v1', address: query, ...(coverage.municipality === 'victoria' ? {} : { municipality: coverage.municipality }) }, signal, 25000))
+    const result = parseParcels(await post('/api/municipal-sites/search', { schema_version: 'municipal-sites.v1', address: query, ...(coverage.municipality === 'victoria' ? { suggest_addresses: true } : { municipality: coverage.municipality }) }, signal, 25000))
+    if (coverage.municipality === 'victoria' && result.status === 'no_match') {
+      return { ...result, message: (address.precision === 'BLOCK' ? 'BC estimated a location on this block. ' : '') +
+        'The City of Victoria returned no matching property outline. Check the street number or enter details manually.' }
+    }
     if (result.candidates.some(parcel => (parcel.raw as { candidate: { parcel_ref: { source: string } } }).candidate.parcel_ref.source !== coverage.source)) throw new DiscoveryProblem('Parcel response was from a different municipality.')
     // Only potentially equivalent identities need geometry fetched before grouping.
     // Distinct PIDs/types/statuses never collapse merely because labels match.
